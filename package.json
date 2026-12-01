@@ -1,0 +1,21 @@
+{
+  "name": "vyapari",
+  "version": "0.1.0",
+  "description": "Online multiplayer Indian business board game",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test server/engine.test.js server/smoke.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
