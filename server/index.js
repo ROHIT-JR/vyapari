@@ -7,7 +7,7 @@ import { Server } from 'socket.io';
 import { createGame, act, forfeit } from './engine.js';
 import { botStep, actorOf } from './bot.js';
 import {
-  TILES, GROUP_COLORS, MAX_PLAYERS, MIN_PLAYERS, HOUSE_COST, LEVEL_MULT, SIDE, MAX_LEVEL,
+  TILES, GROUP_COLORS, PLAYER_COLORS, MAX_PLAYERS, MIN_PLAYERS, HOUSE_COST, LEVEL_MULT, SIDE, MAX_LEVEL,
   SALARY, JAIL_FEE, RAIL_RENT, UTILITY_MULT, MORTGAGE_INTEREST, MIN_BID_STEP,
 } from './data.js';
 
@@ -19,7 +19,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('/healthz', (_req, res) => res.send('ok'));
 app.get('/api/board', (_req, res) => res.json({
-    tiles: TILES, groupColors: GROUP_COLORS, houseCost: HOUSE_COST, levelMult: LEVEL_MULT, side: SIDE,
+    tiles: TILES, groupColors: GROUP_COLORS, playerColors: PLAYER_COLORS, houseCost: HOUSE_COST, levelMult: LEVEL_MULT, side: SIDE,
     maxLevel: MAX_LEVEL, salary: SALARY, jailFee: JAIL_FEE, railRent: RAIL_RENT, utilityMult: UTILITY_MULT,
     mortgageInterest: MORTGAGE_INTEREST, minBidStep: MIN_BID_STEP,
   }));
@@ -166,6 +166,17 @@ io.on('connection', (socket) => {
   socket.on('removeBot', ({ id } = {}, ack) => {
     if (!room || !member || room.hostId !== member.id || room.game) return ack?.({ ok: false });
     room.members = room.members.filter((m) => !(m.bot && m.id === id));
+    ack?.({ ok: true });
+    broadcast(room);
+  });
+
+  // Host starts a fresh game in the same room (everyone stays seated).
+  socket.on('rematch', (_p, ack) => {
+    if (!room || !member || room.hostId !== member.id) return ack?.({ ok: false, error: 'Only the host can do that.' });
+    if (!room.game || !room.game.winner) return ack?.({ ok: false, error: 'The game is not over.' });
+    clearTimeout(room.botTimer);
+    room.members = room.members.filter((m) => m.bot || m.socketId);
+    room.game = null;
     ack?.({ ok: true });
     broadcast(room);
   });

@@ -3,69 +3,107 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#1b2a41" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="description" content="Vyapari – an online multiplayer Indian business board game. Buy cities, collect rent, win auctions." />
   <title>Vyapari – Indian Business Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div id="fx" aria-hidden="true"></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <!-- HOME -->
   <main id="home" class="screen">
-    <div class="card">
-      <h1>🪙 Vyapari</h1>
-      <p class="sub">Buy cities. Collect rent. Bankrupt your friends.</p>
-      <label>Your name <input id="name" maxlength="16" placeholder="e.g. Rohit" autocomplete="off" /></label>
-      <button id="btn-create" class="primary">Create room</button>
-      <div class="or">or join a friend</div>
-      <div class="row">
-        <input id="code" maxlength="4" placeholder="ROOM" autocomplete="off" />
-        <button id="btn-join">Join</button>
+    <div class="drift" id="drift" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="logo"><span class="logo-coin" id="logo-coin"></span><h1>Vyapari</h1></div>
+      <p class="tag-line">Buy cities. Win auctions. Bankrupt your friends.</p>
+      <div class="glass card">
+        <label>Your name <input id="name" maxlength="16" placeholder="e.g. Rohit" autocomplete="off" /></label>
+        <button id="btn-create" class="btn primary big"></button>
+        <div class="or"><span>or join a friend</span></div>
+        <div class="join-row">
+          <input id="code" maxlength="4" placeholder="ROOM" autocomplete="off" aria-label="Room code" />
+          <button id="btn-join" class="btn">Join</button>
+        </div>
       </div>
-      <details class="rules">
+      <details class="rules glass">
         <summary>How to play</summary>
         <ul>
-          <li>Roll the dice, move around the 40-tile board, buy cities, stations and utilities.</li>
+          <li>Roll, move around the 40-tile board, buy cities, stations and utilities.</li>
           <li>Pass on a property (or can't afford it) → it goes to <b>auction</b>.</li>
-          <li>Own a whole colour group → rent doubles and you can build shops (even building), then a tower.</li>
-          <li><b>Mortgage</b> a deed for half its price (no rent while mortgaged; lifting costs +10%). Sell buildings for half.</li>
-          <li><b>Trade</b> cash and deeds with other players (not groups with buildings).</li>
-          <li>Short on rent? Buildings are sold and deeds mortgaged automatically. If that is not enough, you go bankrupt.</li>
-          <li>Three doubles in a row or "Go to Jail" → Tihar. Pay ₹500, roll a double, or wait 3 turns.</li>
+          <li>Own a whole colour set → rent doubles and you can build shops, then a tower.</li>
+          <li><b>Mortgage</b> deeds for cash. <b>Trade</b> deeds and cash with other players.</li>
+          <li>Short on rent? Buildings sell and deeds mortgage automatically, otherwise you go bankrupt.</li>
           <li>Last player standing wins.</li>
         </ul>
       </details>
     </div>
   </main>
 
+  <!-- LOBBY -->
   <main id="lobby" class="screen hidden">
-    <div class="card">
-      <h2>Room <span id="lobby-code" class="code"></span></h2>
-      <p class="sub">Share this code (or the link) with friends. 2–6 players.</p>
-      <button id="btn-copy">Copy invite link</button>
-      <ul id="lobby-members" class="members"></ul>
-      <button id="btn-addbot" class="hidden">🤖 Add bot</button>
-      <button id="btn-start" class="primary">Start game</button>
-      <p id="lobby-wait" class="sub hidden">Waiting for the host to start…</p>
-      <button id="btn-leave-lobby" class="link">Leave room</button>
+    <div class="drift" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="glass card">
+        <div class="lobby-head">
+          <span class="eyebrow">Room code</span>
+          <button id="btn-copy" class="code-chip" aria-label="Copy invite link"><span id="lobby-code"></span><span id="copy-ico"></span></button>
+          <p class="sub">Share the code or tap to copy the invite link.</p>
+        </div>
+        <ul id="seats" class="seats"></ul>
+        <div class="row-actions">
+          <button id="btn-addbot" class="btn hidden"></button>
+          <button id="btn-start" class="btn primary big hidden"></button>
+        </div>
+        <p id="lobby-wait" class="sub hidden">Waiting for the host to start…</p>
+        <button id="btn-leave-lobby" class="link">Leave room</button>
+      </div>
     </div>
   </main>
 
+  <!-- GAME -->
   <main id="game" class="hidden">
-    <section id="board" aria-label="Game board"></section>
+    <header id="topbar">
+      <div class="brand"><span class="logo-coin sm" id="top-coin"></span><b>Vyapari</b></div>
+      <button id="room-chip" class="chip" aria-label="Copy invite link"></button>
+      <div class="top-actions">
+        <button id="btn-mute" class="icon-btn" aria-label="Toggle sound"></button>
+        <button id="btn-leave-game" class="icon-btn" aria-label="Leave game"></button>
+      </div>
+    </header>
+
+    <section id="board" aria-label="Game board">
+      <div id="felt">
+        <div id="tiles"></div>
+        <div id="center"></div>
+        <div id="tokens"></div>
+      </div>
+    </section>
+
     <aside id="side">
-      <div id="players"></div>
-      <div id="mine"></div>
-      <div id="chat">
-        <div id="chatlog"></div>
-        <form id="chatform"><input id="chatinput" maxlength="200" placeholder="Say something…" autocomplete="off" /><button>Send</button></form>
-      </div>
-      <div class="row">
-        <button id="btn-mute" class="link">🔊 Sound on</button>
-        <button id="btn-leave-game" class="link">Leave game</button>
-      </div>
+      <section id="players" aria-label="Players"></section>
+      <section id="dock" aria-live="polite"></section>
+      <section id="tabs">
+        <nav class="tabbar" role="tablist">
+          <button role="tab" data-tab="log" class="on">Activity</button>
+          <button role="tab" data-tab="deeds">Deeds</button>
+          <button role="tab" data-tab="chat">Chat<i id="chat-dot" class="dot hidden"></i></button>
+        </nav>
+        <div id="pane-log" class="pane"></div>
+        <div id="pane-deeds" class="pane hidden"></div>
+        <div id="pane-chat" class="pane hidden">
+          <div id="chatlog"></div>
+          <form id="chatform"><input id="chatinput" maxlength="200" placeholder="Say something…" autocomplete="off" aria-label="Chat message" /><button class="btn">Send</button></form>
+        </div>
+      </section>
     </aside>
   </main>
 
+  <div id="overlay"></div>
   <dialog id="dlg-tile"></dialog>
   <dialog id="dlg-trade"></dialog>
 

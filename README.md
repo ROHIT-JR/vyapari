@@ -10,7 +10,9 @@ An online multiplayer Indian business board game (a Monopoly-style game with Ind
 - **Mortgages and buildings**: build shops and towers on full colour groups, mortgage deeds for cash
 - **Bots**: the host can fill empty seats with computer players, and a disconnected player's turn is auto-played
 - **Reconnect**: refresh the page and you keep your seat
-- Chat, sound effects, mobile-friendly layout
+- **Game feel**: 3D rolling dice, hopping pawns, coin bursts and floating cash, confetti, big callouts (DOUBLES, MONOPOLY, SOLD, TOWER BUILT), count-up balances, haptics on phones, synthesized sound effects
+- **Looks**: wood-framed felt board, vector illustrations of Indian landmarks (Gateway of India, India Gate, Charminar, Hawa Mahal...), title-deed cards, responsive for phone, tablet and desktop
+- Chat, rematch button, reduced-motion support
 
 ## Run locally
 Requires Node.js 20+.
