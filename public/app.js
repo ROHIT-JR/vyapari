@@ -178,6 +178,16 @@ setInterval(() => {
 }, 3000);
 socket.on('disconnect', paintAllSigs);
 
+// ---------- emoji reactions ----------
+const REACTS = ['😂', '🔥', '👏', '😡', '😭', '🤝', '💰', '🎲'];
+$('reacts').replaceChildren(...REACTS.map((e) => h('button', { type: 'button', class: 'react-btn', 'aria-label': `React ${e}`, onclick: () => { socket.emit('react', e); vibrate(10); } }, e)));
+socket.on('react', ({ id, e }) => {
+  if (!room?.game) return;
+  const pos = tokenCenter(id);
+  floatText(pos.x, pos.y - 10, e, 'react');
+  if (id !== session?.id) SFX.pop();
+});
+
 socket.on('closed', () => {
   saveSession(null);
   room = null;
@@ -680,31 +690,76 @@ $('dlg-trade').addEventListener('click', (e) => { if (e.target === $('dlg-trade'
 
 function fillTradeDialog(partnerId) {
   const g = room.game;
-  const others = g.players.filter((p) => !p.bankrupt && p.id !== session.id);
-  const tradable = (pid) => ownedList(g, pid).filter((i) => { const gr = board.tiles[i].group; return !gr || !buildingsInGroup(g, gr); });
-  const checks = (pid, cls) => {
-    const list = tradable(pid);
-    return list.length
-      ? list.map((i) => h('label', { class: 'chk', style: `--g:${board.tiles[i].group ? board.groupColors[board.tiles[i].group] : '#8a8f9f'}` }, h('input', { type: 'checkbox', class: cls, value: i }), h('span', { class: 'sw' }), board.tiles[i].name, g.mortgaged[i] ? h('span', { class: 'tag mort' }, 'M') : null))
-      : [h('small', { class: 'sub' }, 'No tradable deeds.')];
-  };
-  const sel = h('select', { 'aria-label': 'Trade partner', onchange: (e) => fillTradeDialog(e.target.value) }, others.map((p) => h('option', { value: p.id, selected: p.id === partnerId }, p.name)));
-  const giveCash = h('input', { type: 'number', inputmode: 'numeric', min: 0, step: 100, value: '0', 'aria-label': 'Cash you give' });
-  const getCash = h('input', { type: 'number', inputmode: 'numeric', min: 0, step: 100, value: '0', 'aria-label': 'Cash you get' });
   const dlg = $('dlg-trade');
-  const picked = (cls) => [...dlg.querySelectorAll(`input.${cls}:checked`)].map((x) => Number(x.value));
+  const others = g.players.filter((p) => !p.bankrupt && p.id !== session.id);
+  const partner = g.players.find((p) => p.id === partnerId);
+  const me = g.players.find((p) => p.id === session.id);
+  const tradable = (pid) => ownedList(g, pid).filter((i) => { const gr = board.tiles[i].group; return !gr || !buildingsInGroup(g, gr); });
+  const give = new Set();
+  const get = new Set();
+  let giveCash = 0;
+  let getCash = 0;
+  const summary = h('div', { class: 'tr-sum' });
+  const send = h('button', { class: 'btn primary big' }, 'Send offer');
+  const num = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) / 100) * 100 || 0));
+
+  const names = (set) => [...set].map((i) => board.tiles[i].name);
+  const sideText = (set, cash) => [...names(set), cash ? money(cash) : null].filter(Boolean);
+  const refresh = () => {
+    const gv = sideText(give, giveCash);
+    const gt = sideText(get, getCash);
+    const empty = !gv.length && !gt.length;
+    send.disabled = empty || (!gv.length && !gt.length);
+    summary.replaceChildren(
+      empty
+        ? h('span', { class: 'sub' }, 'Tap deeds or add cash on either side to build an offer.')
+        : h('span', {}, 'You give ', h('b', {}, gv.length ? gv.join(', ') : 'nothing'), ' and get ', h('b', { style: 'color:var(--gold)' }, gt.length ? gt.join(', ') : 'nothing'), '.'),
+      ...(!empty && (!gv.length || !gt.length) ? [h('small', { class: 'sub' }, !gv.length ? ' (A gift from them: very likely to be accepted.)' : ' (A gift to them.)')] : []),
+    );
+  };
+
+  const deedBtn = (i, set) => {
+    const t = board.tiles[i];
+    const b = h('button', { type: 'button', class: 'deed-pick', 'aria-pressed': 'false', style: `--g:${t.group ? board.groupColors[t.group] : '#8a8f9f'}` },
+      h('span', { class: 'bar' }), h('span', { class: 'nm' }, t.name),
+      g.mortgaged[i] ? h('span', { class: 'tag mort' }, 'Mortgaged') : null,
+      h('span', { class: 'ck', html: icon('check') }));
+    b.onclick = () => {
+      set.has(i) ? set.delete(i) : set.add(i);
+      b.setAttribute('aria-pressed', set.has(i));
+      refresh();
+    };
+    return b;
+  };
+  const cashBox = (label, max, onset) => {
+    const inp = h('input', { type: 'number', inputmode: 'numeric', min: 0, max, step: 100, value: '0', 'aria-label': label });
+    inp.oninput = () => { onset(num(inp.value, max)); refresh(); };
+    inp.onblur = () => { inp.value = num(inp.value, max); };
+    return h('label', { class: 'cashbox' }, h('span', {}, `Add cash (max ${money(max)})`), inp);
+  };
+  const panel = (title, who, cls, pid, set, max, onset) => {
+    const list = tradable(pid);
+    return h('section', { class: `tr-side ${cls}` },
+      h('h4', {}, title, h('small', {}, who)),
+      h('div', { class: 'deeds' }, list.length ? list.map((i) => deedBtn(i, set)) : h('p', { class: 'sub' }, 'No tradable deeds.')),
+      cashBox('Cash', max, onset));
+  };
+
+  const sel = h('select', { 'aria-label': 'Trade partner', onchange: (e) => fillTradeDialog(e.target.value) }, others.map((p) => h('option', { value: p.id, selected: p.id === partnerId }, p.name)));
+  send.onclick = () => act({ type: 'proposeTrade', to: partnerId, giveProps: [...give], getProps: [...get], giveCash, getCash }, (r) => r.ok && dlg.close());
+
   dlg.replaceChildren(
     h('div', { class: 'dlg' },
-      h('h3', { html: `${icon('swap')}<span>Propose a trade</span>` }),
-      h('label', {}, 'Trade with', sel),
+      h('h3', { html: `${icon('swap')}<span>Make an offer</span>` }),
+      h('label', { class: 'partner' }, 'Trade with', sel),
       h('div', { class: 'cols' },
-        h('div', {}, h('h4', {}, 'You give'), checks(session.id, 'give'), h('label', {}, 'Cash', giveCash)),
-        h('div', {}, h('h4', {}, 'You get'), checks(partnerId, 'get'), h('label', {}, 'Cash', getCash))),
-      h('small', { class: 'sub' }, 'Mortgaged deeds cost the receiver 10% interest. Sets with buildings cannot be traded.'),
-      h('div', { class: 'dlg-actions' },
-        h('button', { class: 'btn primary', onclick: () => act({ type: 'proposeTrade', to: partnerId, giveProps: picked('give'), getProps: picked('get'), giveCash: Number(giveCash.value), getCash: Number(getCash.value) }, (r) => r.ok && dlg.close()) }, 'Send offer'),
-        h('button', { class: 'btn', onclick: () => dlg.close() }, 'Cancel'))),
+        panel('You give', 'your deeds', 'give', session.id, give, me.cash, (v) => (giveCash = v)),
+        panel('You get', `${partner.name}'s deeds`, 'get', partnerId, get, partner.cash, (v) => (getCash = v))),
+      summary,
+      h('small', { class: 'sub' }, 'The other player can accept or reject. Mortgaged deeds cost the receiver 10% interest. Sets with buildings can’t be traded.'),
+      h('div', { class: 'dlg-actions' }, send, h('button', { class: 'btn', onclick: () => dlg.close() }, 'Cancel'))),
   );
+  refresh();
 }
 
 // ---------- juice: reacts to what changed since the last state ----------

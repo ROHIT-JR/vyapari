@@ -271,6 +271,16 @@ io.on('connection', (socket) => {
     dropMember(r, m);
   });
 
+  // Quick emoji reactions, relayed to the room (allow-listed, max ~1 per 800 ms).
+  const REACTS = new Set(['😂', '🔥', '👏', '😡', '😭', '🤝', '💰', '🎲']);
+  let lastReact = 0;
+  socket.on('react', (e) => {
+    if (!room || !member || !REACTS.has(e) || Date.now() - lastReact < 800) return;
+    lastReact = Date.now();
+    room.lastActive = Date.now();
+    io.to(room.code).emit('react', { id: member.id, e });
+  });
+
   // Latency: clients echo 'ping' and report the round trip they measured.
   socket.on('ping', (cb) => typeof cb === 'function' && cb());
   socket.on('rtt', (ms) => {

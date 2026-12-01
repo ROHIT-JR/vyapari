@@ -328,3 +328,31 @@ dialog[open] { animation: rise .3s cubic-bezier(.2, .9, .3, 1.2) both; }
 .sig[data-lvl="0"] { color: #8a93a6; }
 .sig[data-lvl="0"] i { opacity: .25; }
 .sig[data-lvl="0"]::after { content: '✕'; font: 700 10px/1 sans-serif; color: #ff6b6b; margin-left: 3px; align-self: center; }
+
+/* ---------- trade composer ---------- */
+.partner select { margin-top: 4px; }
+.tr-side h4 { display: flex; flex-direction: column; font-size: 1rem; color: var(--text, #fff); }
+.tr-side h4 small { font-weight: 600; font-size: .75rem; color: var(--muted); }
+.tr-side.give { box-shadow: inset 0 3px 0 #ff6b6b; } .tr-side.get { box-shadow: inset 0 3px 0 #3ddc97; }
+.tr-side .deeds { display: grid; gap: 6px; max-height: 34vh; overflow: auto; }
+.deed-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px 6px 0; background: #ffffff10; border: 2px solid transparent; border-radius: 10px; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.deed-pick .bar { align-self: stretch; width: 8px; background: var(--g); }
+.deed-pick .nm { flex: 1; font-weight: 700; font-size: .9rem; }
+.deed-pick .ck { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #ffffff55; display: grid; place-items: center; color: transparent; }
+.deed-pick .ck svg { width: 12px; height: 12px; }
+.deed-pick[aria-pressed="true"] { border-color: var(--gold); background: #ffd16622; }
+.deed-pick[aria-pressed="true"] .ck { background: var(--gold); border-color: var(--gold); color: #3a2a00; }
+.cashbox { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+.cashbox input { min-height: 44px; }
+.tr-sum { padding: 10px 12px; border-radius: 12px; background: #ffffff12; line-height: 1.4; }
+.dlg-actions .btn:disabled { opacity: .45; filter: grayscale(.6); cursor: not-allowed; }
+
+#dlg-trade { color-scheme: dark; }
+#dlg-trade .dlg { max-height: 90vh; overflow: auto; }
+.tr-side .deeds { max-height: none; overflow: visible; }
+
+/* ---------- reactions ---------- */
+#reacts { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px; scrollbar-width: none; }
+.react-btn { flex: none; min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid #ffffff22; background: #ffffff10; font-size: 1.3rem; cursor: pointer; transition: transform .12s; }
+.react-btn:active { transform: scale(.85); }
+.float.react { font-size: 2.4rem; animation-duration: 1.8s; filter: drop-shadow(0 4px 6px #0008); }
