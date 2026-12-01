@@ -4,8 +4,8 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import { createGame, act, forfeit } from './engine.js';
-import { botStep, actorOf } from './bot.js';
+import { createGame, act, forfeit, addLog } from './engine.js';
+import { botStep, safeStep, actorOf } from './bot.js';
 import {
   TILES, GROUP_COLORS, PLAYER_COLORS, MAX_PLAYERS, MIN_PLAYERS, HOUSE_COST, LEVEL_MULT, SIDE, MAX_LEVEL,
   SALARY, JAIL_FEE, RAIL_RENT, UTILITY_MULT, MORTGAGE_INTEREST, MIN_BID_STEP,
@@ -49,32 +49,83 @@ function publicRoom(room) {
     members: room.members.map((m) => ({ id: m.id, name: m.name, bot: !!m.bot, connected: m.bot || !!m.socketId })),
     game: room.game,
     chat: room.chat,
+    serverNow: Date.now(),
+    deadline: room.deadline || null,
+    deadlineActor: room.deadline ? room.deadlineActor : null,
+    limitMs: room.deadline ? LIMITS[phaseOf(room.game)] : null,
   };
 }
 
-const BOT_DELAY = 900;
-const AFK_DELAY = 20_000; // a disconnected player's turn is auto-played after this long
+// ---------- timers: nobody can stall a game ----------
+const num = (v, d) => (Number(v) > 0 ? Number(v) : d);
+const LIMITS = {
+  turn: num(process.env.TURN_MS, 45_000), // roll / buy / end-turn decisions
+  auction: num(process.env.AUCTION_MS, 20_000), // each bid
+  trade: num(process.env.TRADE_MS, 30_000), // reply to a trade offer
+};
+const BOT_DELAY = num(process.env.BOT_MS, 900);
+const AFK_DELAY = num(process.env.AFK_MS, 8_000); // disconnected player's move is auto-played after this long
+const MAX_STRIKES = 3; // consecutive timeouts before a player is removed
+const ROOM_IDLE_MS = num(process.env.ROOM_IDLE_MS, 30 * 60_000); // lobbies and finished games are cleaned up after this
+
+const phaseOf = (g) => (g.auction ? 'auction' : g.trade ? 'trade' : 'turn');
 
 function broadcast(room) {
+  room.lastActive = Date.now();
+  scheduleBots(room); // first, so the payload carries the fresh deadline
   io.to(room.code).emit('room', publicRoom(room));
-  scheduleBots(room);
 }
 
-// Bots (and players who dropped offline) act automatically when it is their move.
+// Bots, offline players and players who run out of time are auto-played here.
+// The timer only restarts when the decision actually changes (chat or building cannot stall it).
 function scheduleBots(room) {
-  clearTimeout(room.botTimer);
   const g = room.game;
-  if (!g || g.winner) return;
+  if (!g || g.winner) {
+    clearTimeout(room.botTimer);
+    room.timerKey = null;
+    room.deadline = null;
+    return;
+  }
   const actor = actorOf(g);
   const m = room.members.find((x) => x.id === actor);
-  if (!m || !(m.bot || !m.socketId)) return;
+  if (!m) return;
+  const offline = !m.bot && !m.socketId;
+  const phase = phaseOf(g);
+  const key = `${actor}|${phase}|${g.turn.index}|${g.turn.stage}|${g.auction ? `${g.auction.bidder}:${g.auction.high}` : ''}|${offline}`;
+  if (key === room.timerKey) return; // same decision, keep the running timer
+  clearTimeout(room.botTimer);
+  room.timerKey = key;
+  const delay = m.bot ? BOT_DELAY : offline ? AFK_DELAY : LIMITS[phase];
+  room.deadline = m.bot ? null : Date.now() + delay;
+  room.deadlineActor = actor;
   room.botTimer = setTimeout(() => {
-    if (!rooms.has(room.code) || room.game !== g) return;
-    const step = botStep(g, actor);
-    if (!step) return;
-    const r = act(g, actor, step);
-    if (r.ok) broadcast(room);
-  }, m.bot ? BOT_DELAY : AFK_DELAY);
+    if (!rooms.has(room.code) || room.game !== g || room.timerKey !== key) return;
+    room.timerKey = null;
+    if (m.bot) {
+      const step = botStep(g, actor);
+      if (step && act(g, actor, step).ok) broadcast(room);
+      return;
+    }
+    const name = g.players.find((p) => p.id === actor)?.name || m.name;
+    if (offline) {
+      // Disconnected players are covered by the reconnect grace period, not strikes.
+      addLog(g, `${name} is offline — auto-played.`);
+      const step = safeStep(g, actor);
+      if (step) act(g, actor, step);
+      return broadcast(room);
+    }
+    // A connected human ran out of time: play the safest move for them and add a strike.
+    m.strikes = (m.strikes || 0) + 1;
+    if (m.strikes >= MAX_STRIKES) {
+      addLog(g, `${name} was removed for inactivity.`);
+      dropMember(room, m);
+      return;
+    }
+    addLog(g, `${name} ran out of time (${m.strikes}/${MAX_STRIKES}) — auto-played.`);
+    const step = safeStep(g, actor);
+    if (step) act(g, actor, step);
+    broadcast(room);
+  }, delay);
   room.botTimer.unref();
 }
 
@@ -117,7 +168,7 @@ io.on('connection', (socket) => {
   socket.on('create', ({ name } = {}, ack) => {
     const code = newCode();
     const m = { id: rid(), token: crypto.randomBytes(16).toString('hex'), name: cleanName(name), socketId: null };
-    const r = { code, hostId: m.id, members: [m], game: null, chat: [] };
+    const r = { code, hostId: m.id, members: [m], game: null, chat: [], lastActive: Date.now() };
     rooms.set(code, r);
     attach(r, m);
     ack?.({ ok: true, code, id: m.id, token: m.token });
@@ -195,7 +246,10 @@ io.on('connection', (socket) => {
       getProps: action.getProps,
     });
     ack?.(result);
-    if (result.ok) broadcast(room);
+    if (result.ok) {
+      member.strikes = 0;
+      broadcast(room);
+    }
   });
 
   socket.on('chat', (text) => {
@@ -215,6 +269,14 @@ io.on('connection', (socket) => {
     room = null;
     member = null;
     dropMember(r, m);
+  });
+
+  // Latency: clients echo 'ping' and report the round trip they measured.
+  socket.on('ping', (cb) => typeof cb === 'function' && cb());
+  socket.on('rtt', (ms) => {
+    if (!member || !Number.isFinite(ms)) return;
+    member.rtt = Math.max(0, Math.min(9999, Math.round(ms)));
+    member.seen = Date.now();
   });
 
   socket.on('disconnect', () => {
@@ -237,6 +299,34 @@ io.on('connection', (socket) => {
 
 export { server, io };
 server.once('listening', () => console.log(`Vyapari running on http://localhost:${server.address().port}`));
+// Close rooms nobody has touched for a long time (abandoned lobbies, finished games).
+const sweeper = setInterval(() => {
+  const now = Date.now();
+  for (const [code, r] of rooms) {
+    const idle = now - r.lastActive > ROOM_IDLE_MS;
+    if (idle && (!r.game || r.game.winner)) {
+      clearTimeout(r.botTimer);
+      io.to(code).emit('closed');
+      io.in(code).disconnectSockets(false);
+      rooms.delete(code);
+    }
+  }
+}, Math.min(60_000, ROOM_IDLE_MS));
+sweeper.unref();
+
+// Share everyone's connection quality: -1 offline, null unknown/stale, else round-trip ms.
+const pinger = setInterval(() => {
+  const now = Date.now();
+  for (const r of rooms.values()) {
+    const pings = {};
+    for (const m of r.members) {
+      pings[m.id] = m.bot ? 0 : !m.socketId ? -1 : now - (m.seen || 0) > 12_000 ? null : m.rtt ?? null;
+    }
+    io.to(r.code).emit('pings', pings);
+  }
+}, num(process.env.PING_MS, 3_000));
+pinger.unref();
+
 function listen(port, tries = 10) {
   server.once('error', (err) => {
     if (err.code === 'EADDRINUSE' && tries > 0) {

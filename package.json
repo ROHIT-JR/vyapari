@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test server/engine.test.js server/smoke.test.js"
+    "test": "node --test server/engine.test.js server/smoke.test.js server/timeout.test.js"
   },
   "dependencies": {
     "express": "^4.21.0",

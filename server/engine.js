@@ -52,6 +52,7 @@ export function createGame(players, rng = Math.random) {
 }
 
 export const currentPlayer = (s) => s.players[s.turn.index];
+export const addLog = (s, msg) => log(s, msg);
 const byId = (s, id) => s.players.find((p) => p.id === id);
 const active = (s) => s.players.filter((p) => !p.bankrupt);
 

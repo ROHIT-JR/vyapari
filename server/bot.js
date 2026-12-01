@@ -88,3 +88,16 @@ export function botStep(s, id) {
   }
   return null;
 }
+
+// Minimal, harmless move for a human who ran out of time: never spends money.
+export function safeStep(s, id) {
+  if (s.winner) return null;
+  if (s.auction) return s.auction.bidder === id ? { type: 'passBid' } : null;
+  if (s.trade) return s.trade.to === id ? { type: 'rejectTrade' } : null;
+  if (currentPlayer(s).id !== id) return null;
+  const stage = s.turn.stage;
+  if (stage === 'roll') return { type: 'roll' };
+  if (stage === 'buy') return { type: 'decline' };
+  if (stage === 'end') return { type: 'endTurn' };
+  return null;
+}

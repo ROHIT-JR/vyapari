@@ -2,6 +2,8 @@
 
 An online multiplayer Indian business board game (a Monopoly-style game with Indian cities). 2–6 players, real-time rooms, auctions, trading, mortgages and bots. Plays in any browser, no install needed.
 
+**Play now: https://vyapari-9jyx.onrender.com** (free host, so the first load after idle can take ~30 s to wake up)
+
 ## Features
 - **40-tile board**: 22 Indian cities in 8 colour groups, 4 railway stations, 2 utilities, taxes, jail ("Tihar"), Chance and Khazana cards
 - **Online rooms**: create a room, share a 4-letter code or invite link, play with friends
@@ -10,6 +12,8 @@ An online multiplayer Indian business board game (a Monopoly-style game with Ind
 - **Mortgages and buildings**: build shops and towers on full colour groups, mortgage deeds for cash
 - **Bots**: the host can fill empty seats with computer players, and a disconnected player's turn is auto-played
 - **Reconnect**: refresh the page and you keep your seat
+- **Timers**: 45 s per turn, 20 s per auction bid, 30 s to answer a trade. A stuck player is auto-played (safe moves only, never spends money) and removed after 3 timeouts in a row. Idle rooms close after 30 min
+- **Connection meter**: signal bars next to every player show their ping, or that they are offline
 - **Game feel**: 3D rolling dice, hopping pawns, coin bursts and floating cash, confetti, big callouts (DOUBLES, MONOPOLY, SOLD, TOWER BUILT), count-up balances, haptics on phones, synthesized sound effects
 - **Looks**: wood-framed felt board, vector illustrations of Indian landmarks (Gateway of India, India Gate, Charminar, Hawa Mahal...), title-deed cards, responsive for phone, tablet and desktop
 - Chat, rematch button, reduced-motion support

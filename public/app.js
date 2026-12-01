@@ -38,6 +38,10 @@ let lastSheetKey = '';
 let prevHigh = 0;
 let wonShown = null;
 let centerReady = false;
+let pings = {}; // member id -> rtt ms, -1 offline, null unknown
+let myRtt = null;
+let timer = null; // { end (client ms), limit, actor }
+let warnedFor = null;
 
 // ---------- static decoration ----------
 function initStatic() {
@@ -143,8 +147,48 @@ socket.on('connect', () => {
     if (!res.ok) { saveSession(null); show('home'); }
   });
 });
+// ---------- connection quality (signal bars) ----------
+function sigLevel(ms) {
+  if (ms === -1) return 0;
+  if (ms == null) return 1;
+  return ms > 400 ? 1 : ms > 220 ? 2 : ms > 110 ? 3 : 4;
+}
+function sig(id) {
+  const e = h('span', { class: 'sig', 'data-pid': id }, h('i'), h('i'), h('i'), h('i'));
+  paintSig(e);
+  return e;
+}
+function paintSig(e) {
+  const id = e.dataset.pid;
+  const ms = id === session?.id && socket.connected ? myRtt : pings[id];
+  const lvl = socket.connected || id !== session?.id ? sigLevel(ms) : 0;
+  e.dataset.lvl = lvl;
+  e.title = lvl === 0 ? 'Offline' : ms == null ? 'Checking connection…' : `${ms} ms`;
+}
+const paintAllSigs = () => document.querySelectorAll('.sig').forEach(paintSig);
+socket.on('pings', (m) => { pings = m; paintAllSigs(); });
+setInterval(() => {
+  if (!socket.connected) { myRtt = null; paintAllSigs(); return; }
+  const t = performance.now();
+  socket.timeout(5000).emit('ping', (err) => {
+    myRtt = err ? null : Math.round(performance.now() - t);
+    if (!err) socket.emit('rtt', myRtt);
+    paintAllSigs();
+  });
+}, 3000);
+socket.on('disconnect', paintAllSigs);
+
+socket.on('closed', () => {
+  saveSession(null);
+  room = null;
+  resetGameView();
+  history.replaceState(null, '', '/');
+  show('home');
+  toast('Room closed after a long period of inactivity.');
+});
 socket.on('room', (r) => {
   room = r;
+  timer = r.deadline ? { end: r.deadline - r.serverNow + Date.now(), limit: r.limitMs, actor: r.deadlineActor } : null;
   if (!session || !board) return;
   render();
 });
@@ -191,6 +235,7 @@ function renderLobby() {
             h('span', { class: 'av', style: `color:${color}`, html: pawn() }),
             h('div', {}, h('b', {}, m.name + (m.id === session.id ? ' (you)' : '')),
               h('small', { html: (m.id === room.hostId ? `${icon('crown')} Host` : m.bot ? `${icon('bot')} Bot` : m.connected ? `${icon('wifi')} Ready` : 'Reconnecting…') })),
+            m.bot ? null : sig(m.id),
             isHost && m.bot ? h('button', { class: 'rm', 'aria-label': `Remove ${m.name}`, onclick: () => socket.emit('removeBot', { id: m.id }), html: icon('x') }) : null)
         : h('li', { class: 'seat empty' }, 'Waiting for player…'),
     );
@@ -354,7 +399,7 @@ function updateCenter(g, cur, myTurn) {
   const pill = $('pill');
   pill.className = `turn-pill${myTurn ? ' me' : ''}`;
   pill.style.setProperty('--pc', cur.color);
-  pill.replaceChildren(h('span', { class: 'sw' }), g.winner ? 'Game over' : g.auction ? 'Auction!' : myTurn ? 'Your turn' : `${cur.name}'s turn`);
+  pill.replaceChildren(h('span', { class: 'sw' }), g.winner ? 'Game over' : g.auction ? 'Auction!' : myTurn ? 'Your turn' : `${cur.name}'s turn`, h('span', { class: 'secs' }));
 
   if (g.turn.dice) {
     const rollLine = [...g.log].reverse().find((l) => l.includes(' rolls ')) || '';
@@ -397,7 +442,7 @@ function renderPlayers(g, cur) {
       'div',
       { class: `pl${p.id === cur.id && !g.winner ? ' turn' : ''}${p.bankrupt ? ' out' : ''}${delta > 50 ? ' flash-gain' : delta < -50 ? ' flash-loss' : ''}`, style: `--pc:${p.color}` },
       h('span', { class: 'av', html: pawn() }),
-      h('div', {}, h('div', { class: 'nmx' }, p.bot ? el(icon('bot')) : null, p.name + (p.id === session.id ? ' (you)' : '')), cash),
+      h('div', {}, h('div', { class: 'nmx' }, p.bot ? el(icon('bot')) : null, p.name + (p.id === session.id ? ' (you)' : ''), p.bot || p.bankrupt ? null : sig(p.id)), cash),
       h('div', { class: 'meta' }, p.inJail ? h('span', { class: 'tag', html: `${icon('jail')} Jail` }) : null, h('span', {}, `${ownedList(g, p.id).length} deeds`), offline ? h('span', { class: 'tag off' }, 'offline') : null),
       h('div', { class: 'nw', title: 'Net worth' }, h('i', { style: `width:${Math.round((netWorth(g, p) / maxNw) * 100)}%` })),
     );
@@ -578,7 +623,7 @@ function auctionSheet(g, me) {
   const input = h('input', { type: 'number', inputmode: 'numeric', min, step: board.minBidStep, value: bidDraft && Number(bidDraft) >= min ? bidDraft : String(min), 'aria-label': 'Your bid', oninput: (e) => { bidDraft = e.target.value; } });
   const setBid = (v) => { input.value = Math.min(v, me.cash); bidDraft = input.value; };
   return h('div', { class: 'sheet' },
-    h('h3', { html: `${icon('gavel')}<span>Auction</span>` }),
+    h('h3', { html: `${icon('gavel')}<span>Auction</span>` }, h('span', { class: 'secs', style: 'margin-left:auto' })),
     deedCard(a.tile, { compact: true }),
     h('div', { style: 'display:flex;justify-content:space-between;align-items:end;gap:10px' },
       h('div', {}, h('div', { class: 'eyebrow' }, a.highBidder ? `Highest bid · ${pname(g, a.highBidder)}` : 'No bids yet'), h('div', { class: `bigbid${bump ? ' bump' : ''}` }, a.high ? money(a.high) : '—')),
@@ -600,7 +645,7 @@ function tradeSheet(g) {
   const t = g.trade;
   const incoming = t.to === session.id;
   return h('div', { class: 'sheet' },
-    h('h3', { html: `${icon('swap')}<span>Trade offer</span>` }),
+    h('h3', { html: `${icon('swap')}<span>Trade offer</span>` }, h('span', { class: 'secs', style: 'margin-left:auto' })),
     h('div', {}, h('b', {}, pname(g, t.from)), ' gives ', h('b', { style: 'color:var(--gold)' }, listText(t.giveProps, t.giveCash))),
     h('div', {}, h('b', {}, pname(g, t.to)), ' gives ', h('b', { style: 'color:var(--gold)' }, listText(t.getProps, t.getCash))),
     incoming
@@ -741,6 +786,31 @@ function renderGame() {
   runFx(prevG, g, fresh, me, myTurn);
   prevG = JSON.parse(JSON.stringify(g));
 }
+
+// ---------- countdown: shows who everyone is waiting on ----------
+function tick() {
+  const g = room?.game;
+  const dock = $('dock');
+  if (!g || g.winner || !timer) {
+    dock.style.setProperty('--t', 0);
+    for (const e of document.querySelectorAll('.secs')) e.textContent = '';
+    for (const e of document.querySelectorAll('.turn-pill.urgent, #dock.urgent')) e.classList.remove('urgent');
+    return;
+  }
+  const rem = Math.max(0, timer.end - Date.now());
+  const secs = Math.ceil(rem / 1000);
+  const urgent = rem <= 10_000;
+  for (const e of document.querySelectorAll('.secs')) e.textContent = `${secs}s`;
+  $('pill')?.classList.toggle('urgent', urgent);
+  dock.classList.toggle('urgent', urgent);
+  dock.style.setProperty('--t', Math.min(1, rem / (timer.limit || 1)).toFixed(3));
+  if (urgent && timer.actor === session?.id && warnedFor !== timer.end) {
+    warnedFor = timer.end;
+    toast('Hurry! 10 seconds left.');
+    SFX.bad();
+  }
+}
+setInterval(tick, 250);
 
 // ---------- boot ----------
 initStatic();
