@@ -1,30 +1,49 @@
-# Vyapari – online multiplayer Indian business game
+# 🪙 Vyapari
 
-Server-authoritative board game (2–6 players) with Indian cities, railways, jail ("Tihar"), Chance and Khazana cards.
+An online multiplayer Indian business board game (a Monopoly-style game with Indian cities). 2–6 players, real-time rooms, auctions, trading, mortgages and bots. Plays in any browser, no install needed.
 
-## Run
+## Features
+- **40-tile board**: 22 Indian cities in 8 colour groups, 4 railway stations, 2 utilities, taxes, jail ("Tihar"), Chance and Khazana cards
+- **Online rooms**: create a room, share a 4-letter code or invite link, play with friends
+- **Auctions**: declined or unaffordable properties go to auction
+- **Trading**: offer cash and deeds to other players
+- **Mortgages and buildings**: build shops and towers on full colour groups, mortgage deeds for cash
+- **Bots**: the host can fill empty seats with computer players, and a disconnected player's turn is auto-played
+- **Reconnect**: refresh the page and you keep your seat
+- Chat, sound effects, mobile-friendly layout
+
+## Run locally
+Requires Node.js 20+.
+
     npm install
-    npm start            # http://localhost:3000  (set PORT to change)
-    npm test             # engine unit tests + socket smoke test
+    npm start          # http://localhost:3000 (moves to the next free port if busy)
+    npm test           # rules engine tests + socket smoke test
 
-Create a room, share the 4-letter code or invite link, host presses Start.
-Refreshing the page re-seats you automatically (2 min grace in a running game).
+Open the printed address, enter a name, **Create room**, then send the invite link to friends on the same network (use your machine's LAN IP), or use a tunnel such as `cloudflared tunnel --url http://localhost:3000`.
 
-## Layout
-- `server/data.js`    board tiles, rules constants, card decks
-- `server/engine.js`  pure game rules (roll, buy, rent, build, jail, bankruptcy)
-- `server/index.js`   Express + Socket.IO rooms
-- `public/`           vanilla JS client (no build step)
+## Deploy (free, Render)
+1. Fork or push this repo to GitHub.
+2. On [render.com](https://render.com): **New → Blueprint**, select the repo, **Apply**. `render.yaml` configures everything.
+3. Share the `onrender.com` link. Free instances sleep after ~15 min idle, and rooms live in memory, so a restart ends games in progress.
 
-## Rules (researched from classic Monopoly / Indian "Business", x10 economy)
-- 40 tiles: 22 cities in 8 colour groups, 4 stations, 2 utilities, 2 taxes, Chance & Khazana cards, Tihar jail.
-- Start cash ₹15,000, salary ₹2,000. No Free-Parking jackpot (official rule, keeps games short).
-- Declined or unaffordable properties go to **auction** (ascending bids, min step ₹100).
-- Full colour group: bare-land rent x2; build evenly up to 4 shops + tower. Selling a building refunds half.
-- **Mortgage** = half price, no rent while mortgaged, lifting costs +10%; sell buildings in the group first.
-- **Trading**: cash + deeds, one offer at a time; no deeds from groups with buildings; mortgaged deeds cost the receiver 10%.
-- Short on cash: buildings are sold and deeds mortgaged automatically before bankruptcy. Last player standing wins.
-- 🤖 Bots (host adds them in the lobby) and a disconnected player's turn (after 20s) are auto-played.
+## Rules summary (x10 Monopoly economy)
+- Start cash ₹15,000, salary ₹2,000 for passing Start. No Free Parking jackpot.
+- Unowned property you decline (or cannot afford) is auctioned, ascending bids, minimum step ₹100.
+- Own a whole colour group: bare-land rent doubles and you can build evenly, up to 4 shops then a tower. Selling a building refunds half.
+- Mortgage a deed for half its price. No rent is collected while mortgaged, lifting it costs +10%. Sell buildings in a group before mortgaging it.
+- Trades: cash and deeds only, one offer at a time, not for groups with buildings. Receiving a mortgaged deed costs 10% interest.
+- Three doubles in a row or "Go to Jail": leave by paying ₹500, rolling a double, or after 3 turns.
+- Short on cash: buildings are sold and deeds mortgaged automatically; if that is not enough you are bankrupt. Last player standing wins.
+
+## Project layout
+- `server/data.js`: board tiles, constants, card decks
+- `server/engine.js`: pure, server-authoritative rules engine
+- `server/bot.js`: bot / auto-play logic
+- `server/index.js`: Express + Socket.IO rooms
+- `public/`: vanilla JS client (no build step)
 
 ## Roadmap
-Manual debt-raising screen, bot-initiated trades, turn timers, accounts/leaderboards, Hindi UI, then wrap with Capacitor for an APK.
+Manual debt-raising screen, bot-initiated trades, turn timers, accounts and leaderboards, Hindi UI, Android APK via Capacitor.
+
+## Disclaimer
+Independent fan-made game inspired by classic property-trading board games. It uses its own names and artwork and is not affiliated with Hasbro or the Monopoly brand.
