@@ -8,8 +8,8 @@ An online multiplayer Indian business board game (a Monopoly-style game with Ind
 - **40-tile board**: 22 Indian cities in 8 colour groups, 4 railway stations, 2 utilities, taxes, jail ("Tihar"), Chance and Khazana cards
 - **Online rooms**: create a room, share a 4-letter code or invite link, play with friends
 - **Auctions**: declined or unaffordable properties go to auction
-- **Trading**: offer cash and deeds to other players
-- **Mortgages and buildings**: build shops and towers on full colour groups, mortgage deeds for cash
+- **Trading**: offer cash and places to other players
+- **Mortgages and buildings**: build shops and towers on full colour groups, mortgage places for cash
 - **Bots**: the host can fill empty seats with computer players, and a disconnected player's turn is auto-played
 - **Reconnect**: refresh the page and you keep your seat
 - **Timers**: 45 s per turn, 20 s per auction bid, 30 s to answer a trade. A stuck player is auto-played (safe moves only, never spends money) and removed after 3 timeouts in a row. Idle rooms close after 30 min
@@ -36,10 +36,10 @@ Open the printed address, enter a name, **Create room**, then send the invite li
 - Start cash ₹15,000, salary ₹2,000 for passing Start. No Free Parking jackpot.
 - Unowned property you decline (or cannot afford) is auctioned, ascending bids, minimum step ₹100.
 - Own a whole colour group: bare-land rent doubles and you can build evenly, up to 4 shops then a tower. Selling a building refunds half.
-- Mortgage a deed for half its price. No rent is collected while mortgaged, lifting it costs +10%. Sell buildings in a group before mortgaging it.
-- Trades: cash and deeds only, one offer at a time, not for groups with buildings. Receiving a mortgaged deed costs 10% interest.
+- Mortgage a place for half its price. No rent is collected while mortgaged, lifting it costs +10%. Sell buildings in a group before mortgaging it.
+- Trades: cash and places only, one offer at a time, not for groups with buildings. Receiving a mortgaged place costs 10% interest.
 - Three doubles in a row or "Go to Jail": leave by paying ₹500, rolling a double, or after 3 turns.
-- Short on cash: buildings are sold and deeds mortgaged automatically; if that is not enough you are bankrupt. Last player standing wins.
+- Short on cash: buildings are sold and places mortgaged automatically; if that is not enough you are bankrupt. Last player standing wins.
 
 ## Project layout
 - `server/data.js`: board tiles, constants, card decks

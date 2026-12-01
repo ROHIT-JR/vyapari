@@ -453,7 +453,7 @@ function renderPlayers(g, cur) {
       { class: `pl${p.id === cur.id && !g.winner ? ' turn' : ''}${p.bankrupt ? ' out' : ''}${delta > 50 ? ' flash-gain' : delta < -50 ? ' flash-loss' : ''}`, style: `--pc:${p.color}` },
       h('span', { class: 'av', html: pawn() }),
       h('div', {}, h('div', { class: 'nmx' }, p.bot ? el(icon('bot')) : null, p.name + (p.id === session.id ? ' (you)' : ''), p.bot || p.bankrupt ? null : sig(p.id)), cash),
-      h('div', { class: 'meta' }, p.inJail ? h('span', { class: 'tag', html: `${icon('jail')} Jail` }) : null, h('span', {}, `${ownedList(g, p.id).length} deeds`), offline ? h('span', { class: 'tag off' }, 'offline') : null),
+      h('div', { class: 'meta' }, p.inJail ? h('span', { class: 'tag', html: `${icon('jail')} Jail` }) : null, h('span', {}, `${ownedList(g, p.id).length} places`), offline ? h('span', { class: 'tag off' }, 'offline') : null),
       h('div', { class: 'nw', title: 'Net worth' }, h('i', { style: `width:${Math.round((netWorth(g, p) / maxNw) * 100)}%` })),
     );
     if (p.id === cur.id) curNode = node;
@@ -479,7 +479,7 @@ function renderDock(g, me, myTurn, cur) {
   }
   if (g.trade) return dock.replaceChildren(h('div', { class: 'waiting' }, 'Waiting for trade reply…'));
   const stage = g.turn.stage;
-  if (stage === 'buy') return dock.replaceChildren(h('div', { class: 'waiting', html: `${icon('tag')}<span>Choose on the deed card</span>` }));
+  if (stage === 'buy') return dock.replaceChildren(h('div', { class: 'waiting', html: `${icon('tag')}<span>Choose on the property card</span>` }));
   const main = h('div', { class: 'main', style: 'display:grid;gap:8px' });
   if (stage === 'roll') {
     main.append(h('button', { class: 'btn primary big pulse', onclick: () => { vibrate(15); act('roll'); }, html: `${icon('dice')}<span>ROLL DICE</span>` }));
@@ -489,11 +489,11 @@ function renderDock(g, me, myTurn, cur) {
   }
   const side = h('div', { class: 'side-btns' });
   if (stage === 'roll' || stage === 'end') side.append(h('button', { class: 'btn', 'aria-label': 'Trade', onclick: openTradeDialog, html: icon('swap') }));
-  side.append(h('button', { class: 'btn', 'aria-label': 'My deeds', onclick: () => { tab = 'deeds'; renderTabs(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, html: icon('list') }));
+  side.append(h('button', { class: 'btn', 'aria-label': 'My places', onclick: () => { tab = 'deeds'; renderTabs(); $('tabs').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, html: icon('list') }));
   dock.replaceChildren(main, side);
 }
 
-// ---------- tabs: activity / deeds / chat ----------
+// ---------- tabs: activity / places / chat ----------
 function classify(l) {
   if (/wins the game|Trade:|builds a tower/.test(l)) return 'big';
   if (/Auction|bids|passes\.$|cannot afford to bid|No one bought/.test(l)) return 'auction';
@@ -520,7 +520,7 @@ function renderTabs() {
             h('span', { class: 'sw' }),
             h('div', {}, h('b', {}, t.name), h('small', {}, [lvl ? (lvl === board.maxLevel ? 'Tower' : `${lvl} shop${lvl > 1 ? 's' : ''}`) : 'No buildings', g.mortgaged[i] ? ' · mortgaged' : ''].join(''))));
         })
-      : [h('div', { class: 'empty-note' }, 'No deeds yet. Land on a city and buy it!')]),
+      : [h('div', { class: 'empty-note' }, 'No places yet. Land on a city and buy it!')]),
   );
 
   const log = $('chatlog');
@@ -712,7 +712,7 @@ function fillTradeDialog(partnerId) {
     send.disabled = empty || (!gv.length && !gt.length);
     summary.replaceChildren(
       empty
-        ? h('span', { class: 'sub' }, 'Tap deeds or add cash on either side to build an offer.')
+        ? h('span', { class: 'sub' }, 'Tap places or add cash on either side to build an offer.')
         : h('span', {}, 'You give ', h('b', {}, gv.length ? gv.join(', ') : 'nothing'), ' and get ', h('b', { style: 'color:var(--gold)' }, gt.length ? gt.join(', ') : 'nothing'), '.'),
       ...(!empty && (!gv.length || !gt.length) ? [h('small', { class: 'sub' }, !gv.length ? ' (A gift from them: very likely to be accepted.)' : ' (A gift to them.)')] : []),
     );
@@ -741,7 +741,7 @@ function fillTradeDialog(partnerId) {
     const list = tradable(pid);
     return h('section', { class: `tr-side ${cls}` },
       h('h4', {}, title, h('small', {}, who)),
-      h('div', { class: 'deeds' }, list.length ? list.map((i) => deedBtn(i, set)) : h('p', { class: 'sub' }, 'No tradable deeds.')),
+      h('div', { class: 'deeds' }, list.length ? list.map((i) => deedBtn(i, set)) : h('p', { class: 'sub' }, 'No tradable places.')),
       cashBox('Cash', max, onset));
   };
 
@@ -753,10 +753,10 @@ function fillTradeDialog(partnerId) {
       h('h3', { html: `${icon('swap')}<span>Make an offer</span>` }),
       h('label', { class: 'partner' }, 'Trade with', sel),
       h('div', { class: 'cols' },
-        panel('You give', 'your deeds', 'give', session.id, give, me.cash, (v) => (giveCash = v)),
-        panel('You get', `${partner.name}'s deeds`, 'get', partnerId, get, partner.cash, (v) => (getCash = v))),
+        panel('You give', 'your places', 'give', session.id, give, me.cash, (v) => (giveCash = v)),
+        panel('You get', `${partner.name}'s places`, 'get', partnerId, get, partner.cash, (v) => (getCash = v))),
       summary,
-      h('small', { class: 'sub' }, 'The other player can accept or reject. Mortgaged deeds cost the receiver 10% interest. Sets with buildings can’t be traded.'),
+      h('small', { class: 'sub' }, 'The other player can accept or reject. Mortgaged places cost the receiver 10% interest. Sets with buildings can’t be traded.'),
       h('div', { class: 'dlg-actions' }, send, h('button', { class: 'btn', onclick: () => dlg.close() }, 'Cancel'))),
   );
   refresh();
